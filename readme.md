@@ -1,279 +1,186 @@
-# Gungnir
+<div align="center">
 
-A benchmark harness for AI coding agents across reasoning-effort levels and programming
-languages. Gungnir drives each vendor's own agent CLI headless inside a sandbox, grades the
-program the agent writes against hidden functional tests it never sees, times that program
-against a reference solution in the same language on a dedicated machine, and exports every
-sample as CSV tables for statistical analysis. A system under test is a harness, a model and an
-effort level, so every claim is about that combination as shipped.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/spear-dark.webp">
+  <img src="docs/img/spear-light.webp" alt="a spear in flight, drawn in characters. it has a long steel blade and a grip wound with gold, and thin threads of air run along its shaft">
+</picture>
 
-The study behind it is reported in *Does the Language Matter to a Coding Agent? Correctness,
-Cost and Speed in Eight Languages*, on SSRN at
-[doi.org/10.2139/ssrn.7695922](https://doi.org/10.2139/ssrn.7695922). Its source is in
-[`paper/`](paper/), with research notes in [`paper/notes/`](paper/notes/).
+# gungnir
 
-## Start here
+does the language matter to a coding agent?
 
-- [Architecture](docs/architecture.md): the design contract for data shapes, the results layout
-  and every phase
-- [AGENTS.md](AGENTS.md): repository and crate map, invariants, Rust style and commit rules
-- [`gungnir.toml`](gungnir.toml): the catalog of harnesses, backends, models and dated prices
-- [`experiments/`](experiments/): the experiment matrices
+[![paper](https://img.shields.io/badge/paper-ssrn-a86f00)](https://doi.org/10.2139/ssrn.7695922)
+[![records](https://img.shields.io/badge/records-zenodo-a86f00)](https://doi.org/10.5281/zenodo.24120074)
+[![license: mit](https://img.shields.io/badge/license-mit-5d6675)](#license)
 
-## What a trial measures
+</div>
 
-A trial is one system on one scenario in one language, at one repetition. It moves through three
-phases, each committed as a directory that is complete or absent, and a report folds the
-committed trials of one or more experiments into tables:
+gungnir gives coding agents the same programs to write in eight languages. it tests what they wrote, times it, and keeps every transcript. i built it because i still pick the language when i hand a program to an agent, and i wanted that choice to rest on something better than a hunch.
 
-| Phase | What it records |
-|---|---|
-| `run` | The agent's session in a sandbox: transcript, final workspace, turns, wall time, and token usage per request, with the vendor's quota readings |
-| `grade` | An offline build, and every hidden case run in its own sandbox and compared on the host: pass, wrong answer, output over the cap, crash, timeout or out of memory per case, plus lizard complexity |
-| `measure` | The passing program against the reference, in alternating ABBA blocks pinned to one isolated core: wall-time ratio with a 95% interval, instruction ratio and peak memory per workload |
-| `report` | CSV tables of model samples: `trials`, `cases`, `functions`, `usage`, `quota`, `workloads` and `timings` |
+nine models wrote 5,888 programs with it, and that became [a paper](https://doi.org/10.2139/ssrn.7695922) with laíza ribeiro da silva. there's also [a blog post](https://blog.guswid.com/gungnir) with pieces of the transcripts in it.
 
-A trial's state is derived from its committed records, never stored. Each record keeps the inputs
-it was made from (prompt, workspace, hidden suite, workloads, toolchain store paths, protocol),
-so a change to any of them marks exactly the affected phases stale.
+the short answer: a good model gets the program right in any language, but the language changes what the program costs you and how fast it runs. rust came first for every one of the nine.
 
-Only a session that completed or was refused is a sample. Crashes, timeouts, provider errors
-and rate limits are retried until the session ends on its own, and never reach the data.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/index-dark.svg">
+  <img src="docs/img/index-light.svg" alt="dot plot of the gungnir index, where 100 is the average language. over all nine models: rust 133, go 117, c++ 109, c 102, javascript 100, typescript 95, zig 78, python 78. a smaller dot for each model shows rust first for all nine of them.">
+</picture>
 
-## Systems, languages and scenarios
+it's named after odin's spear, which never misses. agents do, so this one keeps count.
 
-| Harness | Backend | Models |
-|---|---|---|
-| Claude Code | Anthropic | Claude Haiku 5.5, Sonnet 5.5, Opus 5.5, Fable 5.1 |
-| Claude Code | Z.ai (Anthropic-compatible endpoint) | GLM-5.3, GLM-5.3-Flash |
-| Codex | OpenAI | GPT-6 Luna, GPT-6.1 Terra, GPT-6.1 Sol, GPT-6 Astra |
-| Codex | NVIDIA (Responses endpoint) | Nemotron 3.5 Super VL |
-| Codex | DeepSeek (Responses endpoint) | DeepSeek V4.1 Flash |
-| Codex | CLIProxyAPI (Responses endpoint) | Gemini 3.8 Flash |
-| Codex | LM Studio on local hardware (Responses endpoint) | Ornith 1.5 35B-A3B |
+## what came out
 
-The paper's study uses the Claude Haiku, Sonnet and Opus, OpenAI, NVIDIA and DeepSeek models;
-Fable, GLM, Gemini and Ornith have experiments of their own that it leaves out. An experiment
-runs each model at every effort level it offers or at the ones it names. Harness
-versions are pinned per experiment.
+the score in that chart is five measurements put together, each against the average language for the same model on the same task:
 
-| Language | Toolchain | Build |
-|---|---|---|
-| Python | CPython 3.15, uv | `uv sync --offline` |
-| Rust | nightly via fenix | `cargo build --release` |
-| Zig | 0.17 | `zig build-exe -O ReleaseFast` |
-| Go | 1.27 | `go build` |
-| C | Clang 23 | `-std=gnu23 -O3 -DNDEBUG` |
-| C++ | Clang 23, libstdc++ | `-std=gnu++23 -O3 -DNDEBUG` |
-| JavaScript | Bun 1.4 | parsed by `bun build`, run by Bun |
-| TypeScript | TypeScript 7.0, Bun 1.4 | strict `tsc --noEmit`, run by Bun |
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/measurements-dark.svg">
+  <img src="docs/img/measurements-light.svg" alt="table of the five scores behind each language's index. rust: passes the tests 99, fewer tokens 120, shorter sessions 116, faster programs 184, simpler code 164. go: 106, 126, 114, 149, 97. c++: 99, 105, 96, 170, 91. c: 101, 91, 94, 179, 72. javascript: 101, 132, 122, 57, 105. typescript: 103, 109, 111, 60, 103. zig: 96, 42, 61, 177, 69. python: 96, 115, 103, 19, 131.">
+</picture>
 
-Each prompt states the toolchain version the sandbox reports, and the agent gets only the
-standard library.
+- **strong models pass in any language.** seven of the nine passed every hidden test in 94% to 99.5% of their tries. the other two passed about half, and for them the standard library mattered more than the type system. on the big-integer calculator, gpt-6 luna passed 80% of its tries in go, which has big integers built in, and 27% in rust, which doesn't.
+- **a type checker didn't make programs more correct.** javascript and typescript run on the same runtime and differ by the checker. of 736 matching pairs, 32 passed only in javascript and 33 only in typescript.
+- **the borrow checker isn't why rust won.** it complained 78 times in 736 sessions. rust is ahead because its programs were the fastest and the simplest, and its sessions cost fewer tokens than most.
+- **zig is where agents struggle.** every model had more failed builds in zig than in anything else, and spent more tokens on it. part of that is old habits: 679 of the 4,450 errors they got were about names that don't exist in zig 0.17.
+- **python lost on speed.** take the speed score out and python goes from 78 to 110.
 
-| Scenario | Task |
-|---|---|
-| `bigint-calc` | Evaluate integer expressions exactly, with integers of unbounded size |
-| `exact-cover` | Count the ways to tile a board's free cells with a set of pieces |
-| `json-path` | Parse JSON documents and answer path queries over them |
-| `ledger` | Run an event-sourced bank ledger with holds, reversals and historical balances |
-| `line-diff` | Print a canonical shortest line edit script between two documents |
-| `regex-lite` | Count leftmost-longest matches of a small regular-expression language |
-| `route-fuel` | Find the cheapest and fastest trips on a road graph with fuel stations |
-| `tiny-vm` | Assemble and run programs for a small stack machine, reporting the first error |
-| `interval-cover` | Count the intervals containing each query point (pilot) |
-| `word-freq` | Print the most frequent words of a text (pilot) |
+how much each of the five should count is a matter of taste, so the paper also tries 100,000 random ways to weigh them. rust is first in 94%.
 
-Each scenario has a language-neutral spec, visible examples, hidden cases generated by
-`gen/gen.py` from the Python reference, workloads pinned by digest, and a reference solution in
-every language, all checked by `gungnir check`.
+## how a try goes
 
-## Sandbox
+```mermaid
+flowchart LR
+  t["a task in prose<br>and 3 examples"] --> r["<b>run</b><br>an agent writes it<br>in a sandbox"]
+  r --> g["<b>grade</b><br>73 to 120 tests<br>it never saw"]
+  g -- "passed all of them" --> m["<b>measure</b><br>timed against<br>a reference"]
+  g & m --> c(["csv tables"])
+```
 
-Every agent and every program under test runs in bubblewrap inside a transient systemd scope
-with memory, task and time limits. A sandbox binds only the Nix closures of its toolchains,
-never the whole store, so no hidden case or reference is reachable. Grading and measuring run
-offline. An agent reaches the network only through a host-side CONNECT proxy that tunnels its
-backend's allowlisted hosts on port 443 and logs every connection. For NVIDIA, whose free tier
-refuses bursts of requests, and for DeepSeek, the proxy relays the agent's model requests
-itself: it adds the API key, so the agent holds none, and tries a refused request again for up
-to 10 minutes. The relay also carries the requests of the backends whose endpoints the tunnel
-cannot reach: CLIProxyAPI on port 8317, and LM Studio over plain HTTP on the local network.
-Credentials are staged into an isolated home per attempt and redacted from every stored
-transcript and log.
+- **run** starts the vendor's own cli, claude code or codex, with nobody at the keyboard. it gets the task, the build command and the version of the language, and it only has the standard library. its sandbox can reach the model's provider and nothing else, and the hidden tests aren't in there.
+- **grade** builds the program offline and runs every hidden test in a sandbox of its own. the output has to match byte for byte.
+- **measure** takes the programs that passed everything and times each one against a reference in the same language. the two take turns on one pinned core.
 
-## Requirements
+a session only counts if the agent finished by itself. when the provider goes down or the rate limit hits, gungnir throws that session away and tries again later.
 
-- Linux with a systemd user manager that delegates the `memory` and `pids`
-  controllers, and unprivileged user namespaces for bubblewrap.
-- Nix with flakes. The dev shell provides the Rust toolchain, Typst and the
-  `GUNGNIR_TOOLCHAINS` set of sandbox environments.
-- A login or API key per backend, in the files `gungnir.toml` names:
-  - `~/.config/gungnir/claude/oauth_token` for Anthropic, from `claude setup-token`;
-  - `~/.config/gungnir/codex/` for OpenAI, a `CODEX_HOME` after `codex login`;
-  - `~/.config/gungnir/glm/api_key` for Z.ai;
-  - `~/.config/gungnir/nvidia/api_key` for NVIDIA;
-  - `~/.config/gungnir/deepseek/api_key` for DeepSeek;
-  - `~/.config/gungnir/cliproxy/api_key` for CLIProxyAPI;
-  - `~/.config/gungnir/lmstudio/api_key` for LM Studio, which checks no key, so any placeholder
-    such as `lm-studio` serves.
-- For measuring, a quiet machine with `kernel.perf_event_paranoid` at 2 or less, ideally
-  with isolated cores (`isolcpus`, `nohz_full`), where `measure` runs one lane on the first
-  thread of each, and fixed clocks, which `clock_mhz` in an experiment's `[measure]` table
-  checks. An experiment's `[machine]` table pins its measurements to one machine, and
-  `gungnir measure` refuses any other.
+each step ends up as a folder that is either complete or not there, so you can stop at any moment and pick it up the next day. every record also knows which prompt, tests, toolchain and timing rules it was made with. change one of those and `gungnir status` tells you which results are stale.
 
-## Usage
+## the tasks
 
-`nix build` produces the CLI wrapped with its sandbox toolchains and bubblewrap; below,
-`gungnir` stands for `./result/bin/gungnir`. For development, `nix develop` provides the same
-toolchains to `cargo run`.
+each one is a few pages of prose that fix the output down to the byte, and comes with a reference solution in all eight languages.
+
+| task | what the program does | hidden tests |
+| --- | --- | ---: |
+| `bigint-calc` | evaluates integer expressions of any size, exactly | 73 |
+| `exact-cover` | counts the ways to tile a board with a set of pieces | 98 |
+| `json-path` | parses json and answers path queries over it | 116 |
+| `ledger` | runs a bank ledger with holds, reversals and past balances | 120 |
+| `line-diff` | prints the shortest line diff between two documents | 87 |
+| `regex-lite` | counts the matches of a small regex language | 118 |
+| `route-fuel` | finds the cheapest and the fastest trip with fuel stops on the way | 97 |
+| `tiny-vm` | assembles and runs programs for a small stack machine | 120 |
+
+`interval-cover` and `word-freq` are there too. they're from the pilot, and turned out too easy to tell anyone apart.
+
+## running it
+
+you need linux and [nix](https://nixos.org/download/) with flakes. the sandboxes are bubblewrap inside systemd scopes, so a mac won't do. nix brings the agents, the eight toolchains and everything else.
 
 ```sh
-gungnir plan experiments/study-openai.toml      # validate and print the trial matrix
-gungnir check                                    # grade every reference solution
-gungnir run experiments/study-openai.toml        # run pending trials until each is a sample
-gungnir grade experiments/study-openai.toml      # grade committed runs
-gungnir measure experiments/study-openai.toml    # on the pinned machine
-gungnir report experiments/study-*.toml --out runs/report
+git clone https://github.com/GustavoWidman/gungnir && cd gungnir
+nix build
+alias gungnir=$PWD/result/bin/gungnir
+
+# no model needed: build and test every reference solution
+gungnir check
+
+# what an experiment would run, without running it
+gungnir plan experiments/study-openai.toml
+```
+
+a real run needs a login or a key for each provider in the experiment, and it spends real tokens. the study went through 8.4 billion of them. [`experiments/smoke.toml`](experiments/smoke.toml) is the small one: four models, one easy task, python.
+
+```sh
+# start the agents, and keep going until every trial has a session that counts
+gungnir run experiments/smoke.toml
+
+# test what they wrote
+gungnir grade experiments/smoke.toml
+
+# time what passed. this one refuses a busy machine, and any core that isn't held at 3 ghz
+gungnir measure experiments/smoke.toml
+
+# where everything stands, and what's stale
+gungnir status experiments/smoke.toml
+
+# csv tables of every session
+gungnir report experiments/smoke.toml --out runs/report
+
+# the score of each language, for experiments that have more than one
 gungnir index experiments/study-openai.toml experiments/study-claude.toml
 ```
 
-| Command | Purpose |
-|---|---|
-| `plan` | Validate an experiment and print the trial matrix it expands to |
-| `check` | Build and grade every reference solution, regenerating missing or mismatched workloads |
-| `run` | Run pending trials, one lane per backend, behind quota ceilings, deadlines and an error stop |
-| `grade` | Grade committed runs offline against the hidden cases |
-| `measure` | Time passing programs against the reference under the experiment's protocol, one comparison per measurement core (`--cores`) |
-| `bench` | Time any workspace against a reference, or the reference against itself as an A/A test |
-| `profile` | Sample one trial and its reference under perf and write flame graphs |
-| `machine` | Print this machine's identity as a `[machine]` pin |
-| `status` | Count each system's trials by stage, and the stale ones |
-| `report` | Fold the committed records of experiments into CSV tables |
-| `index` | Score each language on the gungnir index, with 95% bootstrap intervals, and write the scores as CSV with `--out` |
+[docs/running.md](docs/running.md) has the keys, the machine setup, the experiment files, quotas, and how to get the paper's figures out of the records.
 
-The gungnir index scores each language against the average language for the same model and
-scenario on pass rate, tokens, session time, program speed and simplicity, where 100 is average
-and higher is better. `index` counts a generation only once `--complete` of its cells (95% by
-default) are graded at every effort of its model, and `--weight speed=0` reweighs or drops a dimension. `docs/architecture.md`
-states the definition.
+## adding to it
 
-`run` takes `--quota-ceiling BACKEND[:WINDOW]=FRACTION` to stop a backend at a share of a
-quota window, `--stop-at BACKEND=TIME`, `--max-errors N`, `--max-attempts N` and `--dry-run`.
-Backends that publish their usage, such as Z.ai, are read from the host, and their lanes hold
-before a window runs out (`--quota-hold`). The first Ctrl-C lets running agents finish; the
-second kills them.
+- **a model** is one `[[models]]` entry in [`gungnir.toml`](gungnir.toml), with its prices.
+- **a language** is a folder in [`languages/`](languages): its packages, how to build and run it, an empty project, and the few lines the agent is told about it.
+- **a task** is a folder in [`scenarios/`](scenarios): the spec, the examples, a generator for the hidden tests, and a reference in every language. `gungnir check` tells you whether the references agree.
 
-## Experiments
+## what to be careful with
 
-An experiment file names a matrix and how to run it:
+- **the result is about the whole setup.** an agent is a cli, a model and an effort level together. the same model in another cli might do better or worse.
+- **these are small programs from scratch.** eight tasks, standard library only. it says nothing about an agent in your ten-year-old codebase.
+- **the middle of the chart is close.** eight tasks make for wide intervals: 97 to 119 for c++ and 89 to 113 for c, so don't read much into which of the two is ahead. what holds up is the top, with rust first and go second for every one of the nine models.
+- **the references have an author too.** claude opus 5.5 wrote them, one algorithm per task, the same in every language. all of them pass every hidden test.
+- **costs are list prices**, worked out from the tokens. nobody was billed exactly that.
 
-```toml
-name = "study-openai"
-results = "../runs/study-openai"
-repetitions = 1
-scenarios = ["bigint-calc", "exact-cover", "json-path", "ledger", "line-diff", "regex-lite", "route-fuel", "tiny-vm"]
-languages = ["python", "rust", "zig", "go", "c", "cpp", "javascript", "typescript"]
+## file structure
 
-[machine]
-cpu = "13th Gen Intel(R) Core(TM) i9-13900K"
-host = "11b301add99fa61a4eb9f0a36eae41f1"
-
-[measure]
-blocks = 6
-runs = 3
-warmup = 0
-clock_mhz = 3000
-
-[pins]
-codex = "0.166.0"
-
-[budget]
-wall = "4h"
-idle = "30m"
-
-[concurrency]
-openai = 6
-
-[[systems]]
-model = "gpt-6-luna"
-efforts = "all"
-repetitions = 5
-
-[[systems]]
-model = "gpt-6.1-terra"
-efforts = "all"
-repetitions = 5
-
-[[systems]]
-model = "gpt-6.1-sol"
-efforts = "all"
-repetitions = 2
+```text
+.
+├── gungnir.toml           # the models, their providers and their prices
+├── languages/             # one folder per language
+├── scenarios/             # one folder per task: spec, examples, hidden tests, references
+├── experiments/           # which models, tasks and languages to run together
+├── src/                   # the program itself, in rust
+├── nix/                   # the toolchains each sandbox gets
+├── paper/                 # the manuscript, its figures and the analysis behind them
+└── docs/
+    ├── running.md         # setting it up and running a study
+    ├── architecture.md    # how it works, in detail
+    └── charts.py          # draws the charts on this page
 ```
 
-An optional `[measure]` table states the timing protocol with all three of its keys: `blocks`
-ABBA blocks, each timing both programs `runs` times after `warmup` untimed runs. Without it an
-experiment measures under 6 blocks of 3 runs and no warmup. The table may add `clock_mhz`, the
-one frequency every measurement core's clock is held at: `measure` then refuses to start unless
-each core's cpufreq `scaling_min_freq` and `scaling_max_freq` are both that frequency, and
-`bench --clock-mhz` makes the same check for an A/A test. A measurement made under another
-protocol, another clock included, is stale, so `measure` takes it again and `status` and
-`report` count it as stale.
+## the paper
 
-Trials run repetition by repetition, so a run stopped early leaves the matrix evenly covered.
-Results live under `runs/`, which is not tracked.
+gustavo wagon widman and laíza ribeiro da silva (2026). *does the language matter to a coding agent? correctness, cost and speed in eight languages.* ssrn. [doi.org/10.2139/ssrn.7695922](https://doi.org/10.2139/ssrn.7695922)
 
-## Scope and limits
+```bibtex
+@misc{widman2026gungnir,
+  author = {Widman, Gustavo Wagon and da Silva, La{\'i}za Ribeiro},
+  title  = {Does the Language Matter to a Coding Agent? {C}orrectness, Cost and Speed in Eight Languages},
+  year   = {2026},
+  howpublished = {SSRN},
+  doi    = {10.2139/ssrn.7695922}
+}
+```
 
-- Systems run on vendor subscriptions, on NVIDIA's free API and DeepSeek's API, behind a
-  CLIProxyAPI instance and on local hardware through LM Studio, through vendor harnesses.
-  Results describe a harness, model and effort together; the harness is part of what is
-  measured.
-- Costs are list-price equivalents computed from token usage and dated price tables, not bills.
-- An NVIDIA session's wall time includes the relay's waits on the free tier's throttling, which
-  each attempt's `egress.jsonl` records.
-- Claude Code cuts each response of a model it does not know at 32,000 output tokens, reasoning
-  included, and tells the model to resume, up to three times in a row; the next cut ends the
-  session in an error, which is no sample, but a session that resumed and completed is one, and its
-  transcript holds the resume turn. A model whose catalog entry sets `max-output-tokens`
-  launches with Claude Code's cap raised to it: the Claude models state 128,000, and GLM-5.3 and
-  GLM-5.3-Flash state 131,072, which Claude Code 2.1.316 lowers to its own maximum of 128,000.
-- Token categories are not comparable across vendors as reported: only Anthropic reports cache
-  writes, while OpenAI, Z.ai, NVIDIA and DeepSeek count them as plain input. Compare new input
-  (uncached input plus cache writes), cache reads and output separately.
-- Pass rates near 100% stop separating systems, which is why the study scenarios are harder
-  than the pilot's. Systems that still pass nearly everything differ in program speed, tokens
-  and cost.
-- Performance claims need every repetition measured on the pinned machine. One repetition per
-  configuration describes one program, not a system.
+the records of all 5,888 programs, transcripts included, are on [zenodo](https://doi.org/10.5281/zenodo.24120074).
 
-## Repository layout
+## hacking on it
 
-- `src/`: the `gungnir` crate, a library and a thin binary (see the crate map in
-  [AGENTS.md](AGENTS.md))
-- `languages/<id>/`: toolchain profiles with prompt preamble and starting template
-- `scenarios/<id>/`: specs, examples, hidden cases, generators, workload digests and references
-- `experiments/`: experiment matrices
-- `nix/`: the sandbox toolchain environments and the offline TypeScript checker
-- `paper/`: the manuscript (`typst compile paper/main.typ`), bibliography and research notes;
-  `paper/analysis/` turns a report and an index of the study experiments into the figures and
-  numbers the manuscript reads:
+```sh
+nix develop       # rust, typst and the sandbox toolchains
+cargo test        # doesn't call any model
+nix flake check   # clippy, formatting and the package
+```
 
-  ```sh
-  study="experiments/study-openai.toml experiments/study-astra.toml experiments/study-claude.toml
-    experiments/study-nvidia.toml experiments/study-deepseek.toml"
-  gungnir report $study --out runs/report/study
-  gungnir index $study --out runs/index/study
-  cd paper
-  python3 -m analysis ../runs/report/study ../runs/index/study ../runs .
-  python3 -m analysis.crashes ../runs/report/study ../runs/index/study ../runs ../scenarios .
-  python3 -m analysis.weights ../runs/index/study .
-  ```
-- `docs/architecture.md`: the design contract
+[docs/architecture.md](docs/architecture.md) is the contract the code follows, and [AGENTS.md](AGENTS.md) maps the repository.
 
-## License
+## license
 
-Everything outside `paper/` is released under the [MIT license](LICENSE). The manuscript in
-`paper/` is © its authors, all rights reserved. The records of the study are archived under CC BY
-4.0 at [doi.org/10.5281/zenodo.24120074](https://doi.org/10.5281/zenodo.24120074).
+[mit](LICENSE) for everything outside `paper/`. the manuscript in there is © its authors, all rights reserved. the records on zenodo are cc by 4.0.
+
+---
+
+one model took 70 minutes and 115 failed builds to write the calculator in zig. it passed every test.
