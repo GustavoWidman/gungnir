@@ -22,6 +22,8 @@ This file is guidance for contributors and coding agents. It describes the repos
 - `scenarios/<id>/` is a task. The loader requires `scenario.toml`, `spec.md`, `examples/`, `hidden/`, `workloads.sha256` and `reference/<language>/`. `gen/gen.py` writes the cases and, on demand, the gitignored `workloads/`.
 - `experiments/<name>.toml` is a matrix to run. `pilot.toml` is the pilot study and `smoke.toml` runs each pilot model once.
 - `docs/architecture.md` is the design contract.
+- `docs/running.md` is how to set gungnir up, write an experiment and regenerate the paper's numbers.
+- `docs/charts.py` draws the readme's charts into `docs/img/` from `paper/data/numbers.json`. Run it after the analysis rewrites that file.
 - `docs/social.png` is the picture a link to the repository shows. GitHub only takes it by hand, in the settings.
 - `paper/` holds the manuscript and the research notes behind it. `paper/analysis/` is a Python package, run from `paper/` inside the dev shell, that reads a `gungnir report` and a `gungnir index` of the study experiments and the transcripts under `runs/`, and writes `paper/figures/*.svg` and `paper/data/*.json`, which `main.typ` reads for every number it states.
 - `src/` is the `gungnir` crate, a library and a thin binary.
